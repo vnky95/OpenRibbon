@@ -56,6 +56,7 @@ struct DaemonState {
     overlay_shown: bool,
     mouse_down_win: Option<(WindowId, Rect)>,
     highlighted_win: Option<WindowId>,
+    last_pan_at: Option<Instant>,
 }
 
 impl DaemonState {
@@ -81,6 +82,7 @@ impl DaemonState {
             overlay_shown: false,
             mouse_down_win: None,
             highlighted_win: None,
+            last_pan_at: None,
         };
         state.scan_existing_windows();
         tracing::info!(
@@ -170,6 +172,14 @@ impl DaemonState {
                 }
             }
             PlatformEvent::WindowFocus(win) => {
+                // Ignore async focus bounce while actively panning the strip.
+                if self
+                    .last_pan_at
+                    .map(|t| t.elapsed() < Duration::from_millis(220))
+                    .unwrap_or(false)
+                {
+                    return;
+                }
                 for (&mon, strip) in self.strips.iter_mut() {
                     let wa = self
                         .monitors
@@ -293,14 +303,13 @@ impl DaemonState {
                 if self.paused {
                     return;
                 }
+                self.last_pan_at = Some(Instant::now());
                 let mon = foreground_window()
                     .map(monitor_for_window)
                     .unwrap_or(self.active_monitor);
                 let wa = self.work_area(mon);
                 if let Some(strip) = self.strips.get_mut(&mon) {
-                    if let Some(win) = strip.pan_by(px, wa) {
-                        focus_window(win);
-                    }
+                    let _ = strip.pan_by(px, wa);
                 }
             }
             PlatformEvent::Command(cmd) => self.handle_command(cmd, tx),
@@ -438,6 +447,18 @@ impl DaemonState {
     }
 
     fn step_and_apply(&mut self, dt: f64) -> bool {
+        if let Some(t) = self.last_pan_at {
+            if t.elapsed() >= Duration::from_millis(140) {
+                self.last_pan_at = None;
+                if let Some(win) = self
+                    .strips
+                    .get(&self.active_monitor)
+                    .and_then(|s| s.focused_window())
+                {
+                    focus_window(win);
+                }
+            }
+        }
         self.sync_focus_border();
         if self.paused {
             return false;
