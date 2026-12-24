@@ -1,0 +1,15 @@
+[package]
+name = "openribbon-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "openribbon"
+path = "src/main.rs"
+
+[dependencies]
+openribbon-core = { path = "../openribbon-core" }
+clap.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
