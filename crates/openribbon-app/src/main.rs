@@ -4,6 +4,13 @@ mod tray;
 
 use anyhow::Result;
 use openribbon_core::{Command, Config, LayoutMode, MonitorStrip, Rect, WindowId};
+#[cfg(target_os = "macos")]
+use openribbon_macos::{
+    apply_placements, classify_window, enable_dpi_awareness, enumerate_manageable_windows,
+    enumerate_monitors, focus_window, foreground_window, monitor_for_window, spawn_hook_thread,
+    spawn_ipc_server, uncloak_all, update_hook_config, FilterVerdict, MonitorInfo, PlatformEvent,
+};
+#[cfg(target_os = "windows")]
 use openribbon_win32::{
     apply_placements, classify_window, enable_dpi_awareness, enumerate_manageable_windows,
     enumerate_monitors, focus_window, foreground_window, monitor_for_window, set_focused_border,
@@ -17,9 +24,15 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tray::{TrayAction, TrayController};
-use windows::Win32::UI::WindowsAndMessaging::{
-    DispatchMessageW, PeekMessageW, TranslateMessage, MSG, PM_REMOVE,
-};
+
+#[cfg(target_os = "macos")]
+fn set_focused_border(_win: WindowId, _focused: bool) {}
+#[cfg(target_os = "macos")]
+fn set_overlay_window_pos(_title: &str, _rect: Rect, _visible: bool) {}
+#[cfg(target_os = "macos")]
+fn window_rect(_win: WindowId) -> Option<Rect> {
+    None
+}
 
 fn config_file_path() -> PathBuf {
     let base = std::env::var_os("APPDATA")
@@ -490,8 +503,12 @@ impl DaemonState {
     }
 }
 
-fn pump_win32_messages() {
+fn pump_os_messages() {
+    #[cfg(target_os = "windows")]
     unsafe {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            DispatchMessageW, PeekMessageW, TranslateMessage, MSG, PM_REMOVE,
+        };
         let mut msg = MSG::default();
         while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
             let _ = TranslateMessage(&msg);
@@ -521,7 +538,7 @@ fn main() -> Result<()> {
     let mut last_tick = Instant::now();
 
     loop {
-        pump_win32_messages();
+        pump_os_messages();
 
         if let Some(action) = tray.poll_action() {
             match action {

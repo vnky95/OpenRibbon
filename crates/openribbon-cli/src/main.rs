@@ -1,10 +1,12 @@
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
 use openribbon_core::{Command, Direction, LayoutMode};
-use std::fs::OpenOptions;
 use std::io::Write;
 
+#[cfg(target_os = "windows")]
 const PIPE_NAME: &str = r"\\.\pipe\openribbon-ipc";
+#[cfg(target_os = "macos")]
+const SOCKET_PATH: &str = "/tmp/openribbon.sock";
 
 #[derive(Parser)]
 #[command(name = "openribbon", about = "CLI & URL dispatcher for OpenRibbon")]
@@ -117,10 +119,19 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
     let cmd = to_command(cli.cmd)?;
     let line = serde_json::to_string(&cmd)?;
-    let mut pipe = OpenOptions::new()
-        .write(true)
-        .open(PIPE_NAME)
-        .context("could not connect to OpenRibbon daemon (is openribbon-app running?)")?;
-    writeln!(pipe, "{line}")?;
+    #[cfg(target_os = "windows")]
+    {
+        let mut pipe = std::fs::OpenOptions::new()
+            .write(true)
+            .open(PIPE_NAME)
+            .context("could not connect to OpenRibbon daemon (is openribbon-app running?)")?;
+        writeln!(pipe, "{line}")?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let mut sock = std::os::unix::net::UnixStream::connect(SOCKET_PATH)
+            .context("could not connect to OpenRibbon daemon (is openribbon-app running?)")?;
+        writeln!(sock, "{line}")?;
+    }
     Ok(())
 }

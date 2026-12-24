@@ -41,3 +41,27 @@ jobs:
             target/release/openribbon.exe
             LICENSE
             README.md
+
+  macos-build-and-test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run tests
+        run: cargo test -p openribbon-core -p openribbon-macos -p openribbon-cli -p openribbon-app
+
+      - name: Build release binaries
+        run: cargo build --release -p openribbon-app -p openribbon-cli
+
+      - name: Upload macOS build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenRibbon-macos
+          path: |
+            target/release/openribbon-app
+            target/release/openribbon
+            LICENSE
+            README.md
