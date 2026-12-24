@@ -1,5 +1,5 @@
 #define MyAppName "OpenRibbon"
-#define MyAppVersion "0.1.2"
+#define MyAppVersion "0.1.4"
 #define MyAppPublisher "vnky95"
 #define MyAppURL "https://github.com/vnky95/OpenRibbon"
 #define MyAppExeName "openribbon-app.exe"
@@ -13,7 +13,7 @@ AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoProductName={#MyAppName}
-VersionInfoVersion=0.1.2.0
+VersionInfoVersion=0.1.4.0
 VersionInfoDescription=OpenRibbon Scrolling & Grid Window Manager for Windows
 DefaultDirName={localappdata}\Programs\{#MyAppName}
 DefaultGroupName={#MyAppName}

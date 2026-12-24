@@ -5,6 +5,12 @@ Add new entries at the **top** below this line.
 
 ---
 
+## 2026-12-24 18:54 — v0.1.4: Tray-Only Mode, Atomic Scroll, Anti-Overlap & Pause Shortcut
+- **Summary**: Added `windows_subsystem = "windows"` (tray-only background app without CMD), `BeginDeferWindowPos` atomic frame positioning + `x_shift` anti-overlap for clamped `1/4` windows, 120Hz (`8ms`) spring tick, `Ctrl+Alt+P` pause/resume shortcut, `CheckMenuItem` tray checkmarks, `openribbon-macos` crate, Inno Setup installer (`vnky95`), and cross-platform `README.md`.
+- **Files Edited**: `crates/openribbon-core/src/{config,layouts,strip}.rs`, `crates/openribbon-win32/src/{hooks,lib,window}.rs`, `crates/openribbon-app/src/{main,snap_overlay,tray}.rs`, `crates/openribbon-cli/src/main.rs`, `crates/openribbon-macos/`, `installer/OpenRibbon.iss`, `.github/workflows/{ci,release}.yml`, `README.md`.
+
+---
+
 ## 2026-12-24 14:32 — Implemented OpenRibbon & Built Release Binaries
 - **Summary**: Implemented all 4 crates (`openribbon-core`, `openribbon-win32`, `openribbon-cli`, `openribbon-app`), passed `cargo test --workspace` (6/6), and built `cargo build --release --workspace` cleanly.
 - **Files Created/Edited**:

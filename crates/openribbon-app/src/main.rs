@@ -1,3 +1,5 @@
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+
 mod settings_ui;
 mod snap_overlay;
 mod tray;
@@ -338,6 +340,9 @@ impl DaemonState {
             self.paused = !self.paused;
             if self.paused {
                 uncloak_all(&self.all_managed_windows());
+            } else {
+                self.scan_existing_windows();
+                self.dirty = true;
             }
             return;
         }
@@ -385,28 +390,24 @@ impl DaemonState {
                 };
                 match other {
                     Command::Focus { dir } => {
+                        self.last_pan_at = Some(Instant::now());
                         let delta = match dir {
                             openribbon_core::Direction::West => -1,
                             openribbon_core::Direction::East => 1,
                         };
-                        if let Some(w) = strip.focus_delta(delta, wa) {
-                            focus_window(w);
-                        }
+                        let _ = strip.focus_delta(delta, wa);
                     }
                     Command::FocusFirst => {
-                        if let Some(w) = strip.focus_first(wa) {
-                            focus_window(w);
-                        }
+                        self.last_pan_at = Some(Instant::now());
+                        let _ = strip.focus_first(wa);
                     }
                     Command::FocusLast => {
-                        if let Some(w) = strip.focus_last(wa) {
-                            focus_window(w);
-                        }
+                        self.last_pan_at = Some(Instant::now());
+                        let _ = strip.focus_last(wa);
                     }
                     Command::Jump { index } => {
-                        if let Some(w) = strip.jump_to(index, wa) {
-                            focus_window(w);
-                        }
+                        self.last_pan_at = Some(Instant::now());
+                        let _ = strip.jump_to(index, wa);
                     }
                     Command::Swap { dir } => {
                         strip.swap_with_neighbour(dir, wa);
@@ -599,7 +600,7 @@ fn main() -> Result<()> {
             state.last_tray_paused = state.paused;
         }
 
-        std::thread::sleep(Duration::from_millis(if animating { 16 } else { 32 }));
+        std::thread::sleep(Duration::from_millis(if animating { 8 } else { 32 }));
     }
     Ok(())
 }

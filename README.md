@@ -49,6 +49,7 @@ Instead of cramping windows into tiny tiles as you open more apps, **Chain (Scro
 | `Ctrl+Alt+F` | Full width (`1.0`) |
 | `Ctrl+Alt+S` / `Ctrl+Alt+Shift+S` | Stack with next / Unstack |
 | `Ctrl+Alt+Space` | Toggle floating |
+| `Ctrl+Alt+P` | Toggle pause / resume all scrolling & tiling |
 | `Ctrl+Alt+1..4` | Jump to column 1–4 |
 | `Ctrl+Alt+[` / `]` | Focus first / last column |
 | `Ctrl+Alt+N` | Move focused window to next display |

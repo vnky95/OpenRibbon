@@ -18,11 +18,12 @@ use windows::Win32::UI::HiDpi::{
     SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, FindWindowW, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowLongW,
-    GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
-    IsZoomed, SetForegroundWindow, SetWindowPos, ShowWindow, GWL_EXSTYLE, GWL_STYLE, GW_OWNER,
-    HWND_TOP, HWND_TOPMOST, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-    SWP_SHOWWINDOW, SW_RESTORE, WS_CAPTION, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_THICKFRAME,
+    BeginDeferWindowPos, DeferWindowPos, EndDeferWindowPos, EnumWindows, FindWindowW,
+    GetClassNameW, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextW,
+    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, IsZoomed, SetForegroundWindow,
+    SetWindowPos, ShowWindow, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, HWND_TOP, HWND_TOPMOST,
+    SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
+    SW_RESTORE, WS_CAPTION, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_THICKFRAME,
 };
 
 #[derive(Debug, Clone)]
@@ -315,6 +316,10 @@ pub fn apply_placements(placements: &[WindowPlacement]) -> Result<()> {
         return Ok(());
     }
     unsafe {
+        let mut x_shift: i32 = 0;
+        let mut prev_x: Option<i32> = None;
+        let mut moves: Vec<(HWND, i32, i32, i32, i32)> = Vec::with_capacity(placements.len());
+
         for p in placements {
             let hwnd = HWND(p.window as *mut c_void);
             if !IsWindow(hwnd).as_bool() {
@@ -327,21 +332,75 @@ pub fn apply_placements(placements: &[WindowPlacement]) -> Result<()> {
             if IsZoomed(hwnd).as_bool() {
                 let _ = ShowWindow(hwnd, SW_RESTORE);
             }
+            let is_new_col = prev_x.map(|px| p.rect.x > px).unwrap_or(true);
+            if prev_x.map(|px| p.rect.x < px).unwrap_or(false) {
+                x_shift = 0;
+            }
+            let target_x = p.rect.x + x_shift;
             let (bl, bt, br, bb) = dwm_border_insets(hwnd);
-            let x = p.rect.x - bl;
+            let x = target_x - bl;
             let y = p.rect.y - bt;
             let w = (p.rect.width + bl + br).max(1);
             let h = (p.rect.height + bt + bb).max(1);
-            if let Err(e) = SetWindowPos(
+
+            let mut cur_vis = RECT::default();
+            let has_cur = DwmGetWindowAttribute(
                 hwnd,
-                HWND_TOP,
-                x,
-                y,
-                w,
-                h,
-                SWP_NOZORDER | SWP_NOACTIVATE,
-            ) {
-                tracing::debug!("SetWindowPos failed for {:?}: {e}", hwnd);
+                DWMWA_EXTENDED_FRAME_BOUNDS,
+                &mut cur_vis as *mut RECT as *mut c_void,
+                size_of::<RECT>() as u32,
+            )
+            .is_ok();
+
+            let already_there = has_cur
+                && (cur_vis.left - target_x).abs() <= 1
+                && (cur_vis.top - p.rect.y).abs() <= 1
+                && ((cur_vis.right - cur_vis.left) - p.rect.width).abs() <= 1
+                && ((cur_vis.bottom - cur_vis.top) - p.rect.height).abs() <= 1;
+
+            if !already_there {
+                moves.push((hwnd, x, y, w, h));
+            }
+
+            if is_new_col && has_cur {
+                let actual_w = cur_vis.right - cur_vis.left;
+                if actual_w > p.rect.width + 2 {
+                    x_shift += actual_w - p.rect.width;
+                }
+            }
+            prev_x = Some(p.rect.x);
+        }
+
+        if !moves.is_empty() {
+            let mut batch_ok = false;
+            if let Ok(mut hdwp) = BeginDeferWindowPos(moves.len() as i32) {
+                let mut ok = true;
+                for &(hwnd, x, y, w, h) in &moves {
+                    match DeferWindowPos(
+                        hdwp,
+                        hwnd,
+                        HWND_TOP,
+                        x,
+                        y,
+                        w,
+                        h,
+                        SWP_NOZORDER | SWP_NOACTIVATE,
+                    ) {
+                        Ok(next) => hdwp = next,
+                        Err(_) => {
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
+                if ok && EndDeferWindowPos(hdwp).is_ok() {
+                    batch_ok = true;
+                }
+            }
+            if !batch_ok {
+                for (hwnd, x, y, w, h) in moves {
+                    let _ = SetWindowPos(hwnd, HWND_TOP, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+                }
             }
         }
     }

@@ -32,7 +32,7 @@ impl TrayController {
         }
         menu.append(&PredefinedMenuItem::separator())?;
 
-        let pause_item = CheckMenuItem::new("Pause", true, false, None);
+        let pause_item = CheckMenuItem::new("Pause (Ctrl+Alt+P)", true, false, None);
         let reload_item = MenuItem::new("Reload config.toml", true, None);
         let settings_item = MenuItem::new("Settings...", true, None);
         let exit_item = MenuItem::new("Exit OpenRibbon", true, None);

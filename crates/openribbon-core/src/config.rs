@@ -75,8 +75,8 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            spring_duration_ms: 240.0,
-            spring_damping: 1.0,
+            spring_duration_ms: 380.0,
+            spring_damping: 0.92,
             gap_px: 0,
             margin_px: 0,
             default_width_ratio: 0.5,
@@ -111,6 +111,7 @@ pub fn default_keybinds() -> Vec<KeybindEntry> {
         KeybindEntry { chord: "Ctrl+Alt+S".into(), command: Command::StackWithNext },
         KeybindEntry { chord: "Ctrl+Alt+Shift+S".into(), command: Command::Unstack },
         KeybindEntry { chord: "Ctrl+Alt+Space".into(), command: Command::ToggleFloat },
+        KeybindEntry { chord: "Ctrl+Alt+P".into(), command: Command::TogglePause },
         KeybindEntry { chord: "Ctrl+Alt+N".into(), command: Command::MoveToNextDisplay },
         KeybindEntry { chord: "Ctrl+Alt+1".into(), command: Command::Jump { index: 1 } },
         KeybindEntry { chord: "Ctrl+Alt+2".into(), command: Command::Jump { index: 2 } },
