@@ -1,6 +1,6 @@
 # OpenRibbon
 
-A free, open-source (MIT) **scrolling & grid window manager for Windows 10/11**, written in Rust.
+A free, open-source (MIT) **scrolling & grid window manager for Windows 10/11**, written in Rust — built as a free, open-source Windows alternative to [Ribbon](https://meetribbon.app/).
 
 Instead of cramping windows into tiny tiles as you open more apps, **Chain (Scrolling Strip)** mode keeps each window at a readable column width (`1/4`, `1/3`, `1/2`, `2/3`, `3/4`, `Full`) on an endless horizontal strip per monitor—or switch instantly to **2–12 window grid layouts** via hotkeys, the system tray, or the **Bottom-Edge Drag-to-Snap Overlay**.
 
