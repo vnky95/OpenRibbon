@@ -65,7 +65,7 @@ impl MonitorStrip {
             floating: Vec::new(),
             focused_col: 0,
             scroll_x: SpringAxis::new(0.0),
-            layout_mode: LayoutMode::Grid2,
+            layout_mode: LayoutMode::Chain,
             gap_px,
             margin_px,
             default_width_ratio: default_width_ratio.clamp(0.15, 1.0),

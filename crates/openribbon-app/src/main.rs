@@ -57,6 +57,8 @@ struct DaemonState {
     mouse_down_win: Option<(WindowId, Rect)>,
     highlighted_win: Option<WindowId>,
     last_pan_at: Option<Instant>,
+    last_tray_layout: Option<LayoutMode>,
+    last_tray_paused: bool,
 }
 
 impl DaemonState {
@@ -83,6 +85,8 @@ impl DaemonState {
             mouse_down_win: None,
             highlighted_win: None,
             last_pan_at: None,
+            last_tray_layout: None,
+            last_tray_paused: false,
         };
         state.scan_existing_windows();
         tracing::info!(
@@ -562,6 +566,21 @@ fn main() -> Result<()> {
         let dt = (now - last_tick).as_secs_f64();
         last_tick = now;
         let animating = state.step_and_apply(dt);
+
+        if let Some(mode) = state
+            .strips
+            .get(&state.active_monitor)
+            .map(|s| s.layout_mode)
+        {
+            if state.last_tray_layout != Some(mode) {
+                tray.set_active_layout(mode);
+                state.last_tray_layout = Some(mode);
+            }
+        }
+        if state.last_tray_paused != state.paused {
+            tray.set_paused(state.paused);
+            state.last_tray_paused = state.paused;
+        }
 
         std::thread::sleep(Duration::from_millis(if animating { 16 } else { 32 }));
     }

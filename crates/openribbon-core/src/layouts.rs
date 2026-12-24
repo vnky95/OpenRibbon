@@ -31,8 +31,8 @@ impl Rect {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum LayoutMode {
-    Chain,
     #[default]
+    Chain,
     Grid2,
     Grid3,
     Grid2Plus1,
