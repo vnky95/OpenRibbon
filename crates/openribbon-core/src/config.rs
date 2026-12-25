@@ -82,20 +82,12 @@ impl Default for Config {
             default_width_ratio: 0.5,
             scroll_pan: ScrollPanConfig::default(),
             keybinds: default_keybinds(),
-            rules: vec![
-                WindowRule {
-                    app_exe: Some("Taskmgr.exe".into()),
-                    title_contains: None,
-                    class_name: None,
-                    action: RuleAction::Float,
-                },
-                WindowRule {
-                    app_exe: Some("SnippingTool.exe".into()),
-                    title_contains: None,
-                    class_name: None,
-                    action: RuleAction::Float,
-                },
-            ],
+            rules: vec![WindowRule {
+                app_exe: Some("SnippingTool.exe".into()),
+                title_contains: None,
+                class_name: None,
+                action: RuleAction::Float,
+            }],
         }
     }
 }

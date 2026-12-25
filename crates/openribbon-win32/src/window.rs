@@ -311,7 +311,11 @@ pub fn uncloak_all(windows: &[WindowId]) {
     }
 }
 
-pub fn apply_placements(placements: &[WindowPlacement]) -> Result<()> {
+pub fn apply_placements(
+    placements: &[WindowPlacement],
+    is_animating: bool,
+    windows_moving_right: bool,
+) -> Result<()> {
     if placements.is_empty() {
         return Ok(());
     }
@@ -336,39 +340,49 @@ pub fn apply_placements(placements: &[WindowPlacement]) -> Result<()> {
             if prev_x.map(|px| p.rect.x < px).unwrap_or(false) {
                 x_shift = 0;
             }
-            let target_x = p.rect.x + x_shift;
+            let target_x = if is_animating { p.rect.x } else { p.rect.x + x_shift };
             let (bl, bt, br, bb) = dwm_border_insets(hwnd);
             let x = target_x - bl;
             let y = p.rect.y - bt;
             let w = (p.rect.width + bl + br).max(1);
             let h = (p.rect.height + bt + bb).max(1);
 
-            let mut cur_vis = RECT::default();
-            let has_cur = DwmGetWindowAttribute(
-                hwnd,
-                DWMWA_EXTENDED_FRAME_BOUNDS,
-                &mut cur_vis as *mut RECT as *mut c_void,
-                size_of::<RECT>() as u32,
-            )
-            .is_ok();
-
-            let already_there = has_cur
-                && (cur_vis.left - target_x).abs() <= 1
-                && (cur_vis.top - p.rect.y).abs() <= 1
-                && ((cur_vis.right - cur_vis.left) - p.rect.width).abs() <= 1
-                && ((cur_vis.bottom - cur_vis.top) - p.rect.height).abs() <= 1;
-
-            if !already_there {
+            if is_animating {
+                // During active slide, always enqueue without reading potentially stale DWM rects.
                 moves.push((hwnd, x, y, w, h));
-            }
+            } else {
+                let mut cur_vis = RECT::default();
+                let has_cur = DwmGetWindowAttribute(
+                    hwnd,
+                    DWMWA_EXTENDED_FRAME_BOUNDS,
+                    &mut cur_vis as *mut RECT as *mut c_void,
+                    size_of::<RECT>() as u32,
+                )
+                .is_ok();
 
-            if is_new_col && has_cur {
-                let actual_w = cur_vis.right - cur_vis.left;
-                if actual_w > p.rect.width + 2 {
-                    x_shift += actual_w - p.rect.width;
+                let already_there = has_cur
+                    && (cur_vis.left - target_x).abs() <= 1
+                    && (cur_vis.top - p.rect.y).abs() <= 1
+                    && ((cur_vis.right - cur_vis.left) - p.rect.width).abs() <= 1
+                    && ((cur_vis.bottom - cur_vis.top) - p.rect.height).abs() <= 1;
+
+                if !already_there {
+                    moves.push((hwnd, x, y, w, h));
+                }
+
+                // Only apply minimum-width anti-overlap shift when settled (never mid-slide).
+                if is_new_col && has_cur {
+                    let actual_w = cur_vis.right - cur_vis.left;
+                    if actual_w > p.rect.width + 2 {
+                        x_shift += actual_w - p.rect.width;
+                    }
                 }
             }
             prev_x = Some(p.rect.x);
+        }
+
+        if windows_moving_right {
+            moves.reverse();
         }
 
         if !moves.is_empty() {

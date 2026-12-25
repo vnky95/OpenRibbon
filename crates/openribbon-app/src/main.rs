@@ -6,13 +6,6 @@ mod tray;
 
 use anyhow::Result;
 use openribbon_core::{Command, Config, LayoutMode, MonitorStrip, Rect, WindowId};
-#[cfg(target_os = "macos")]
-use openribbon_macos::{
-    apply_placements, classify_window, enable_dpi_awareness, enumerate_manageable_windows,
-    enumerate_monitors, focus_window, foreground_window, monitor_for_window, spawn_hook_thread,
-    spawn_ipc_server, uncloak_all, update_hook_config, FilterVerdict, MonitorInfo, PlatformEvent,
-};
-#[cfg(target_os = "windows")]
 use openribbon_win32::{
     apply_placements, classify_window, enable_dpi_awareness, enumerate_manageable_windows,
     enumerate_monitors, focus_window, foreground_window, monitor_for_window, set_focused_border,
@@ -26,15 +19,9 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tray::{TrayAction, TrayController};
-
-#[cfg(target_os = "macos")]
-fn set_focused_border(_win: WindowId, _focused: bool) {}
-#[cfg(target_os = "macos")]
-fn set_overlay_window_pos(_title: &str, _rect: Rect, _visible: bool) {}
-#[cfg(target_os = "macos")]
-fn window_rect(_win: WindowId) -> Option<Rect> {
-    None
-}
+use windows::Win32::UI::WindowsAndMessaging::{
+    DispatchMessageW, PeekMessageW, TranslateMessage, MSG, PM_REMOVE,
+};
 
 fn config_file_path() -> PathBuf {
     let base = std::env::var_os("APPDATA")
@@ -191,7 +178,7 @@ impl DaemonState {
                 }
             }
             PlatformEvent::WindowFocus(win) => {
-                // Ignore async focus bounce while actively panning the strip.
+                // Ignore async focus bounce while actively panning/navigating the strip.
                 if self
                     .last_pan_at
                     .map(|t| t.elapsed() < Duration::from_millis(220))
@@ -199,6 +186,7 @@ impl DaemonState {
                 {
                     return;
                 }
+                let mut found = false;
                 for (&mon, strip) in self.strips.iter_mut() {
                     let wa = self
                         .monitors
@@ -208,8 +196,27 @@ impl DaemonState {
                         .unwrap_or_else(|| Rect::new(0, 0, 1920, 1080));
                     if strip.focus_window(win, wa) {
                         self.active_monitor = mon;
+                        found = true;
                         break;
                     }
+                }
+                // Auto-adopt newly focused windows (e.g. UWP Settings after splash cloak clears, Control Panel, etc.)
+                if !found
+                    && !self.paused
+                    && !self.strips.values().any(|s| s.contains_window(win))
+                    && classify_window(win, &self.cfg.rules) == FilterVerdict::Manage
+                {
+                    let mon = monitor_for_window(win);
+                    let wa = self.work_area(mon);
+                    let strip = self.strips.entry(mon).or_insert_with(|| {
+                        MonitorStrip::new(
+                            self.cfg.gap_px,
+                            self.cfg.margin_px,
+                            self.cfg.default_width_ratio,
+                        )
+                    });
+                    strip.insert_beside_focus(win, wa);
+                    self.active_monitor = mon;
                 }
             }
             PlatformEvent::MouseLeftDown => {
@@ -485,17 +492,21 @@ impl DaemonState {
         for m in &self.monitors {
             if let Some(strip) = self.strips.get_mut(&m.id) {
                 let was_unsettled = !strip.scroll_x.is_settled();
+                let mut windows_moving_right = false;
                 if was_unsettled {
-                    strip.scroll_x.step(
+                    let prev_scroll = strip.scroll_x.value;
+                    let next_scroll = strip.scroll_x.step(
                         dt,
                         self.cfg.spring_duration_ms,
                         self.cfg.spring_damping,
                     );
+                    windows_moving_right = next_scroll < prev_scroll;
                     animating = true;
                 }
                 if self.dirty || was_unsettled {
+                    let still_moving = !strip.scroll_x.is_settled();
                     let placements = strip.compute_placements(m.work_area);
-                    let _ = apply_placements(&placements);
+                    let _ = apply_placements(&placements, still_moving, windows_moving_right);
                 }
             }
         }
@@ -504,12 +515,8 @@ impl DaemonState {
     }
 }
 
-fn pump_os_messages() {
-    #[cfg(target_os = "windows")]
+fn pump_win32_messages() {
     unsafe {
-        use windows::Win32::UI::WindowsAndMessaging::{
-            DispatchMessageW, PeekMessageW, TranslateMessage, MSG, PM_REMOVE,
-        };
         let mut msg = MSG::default();
         while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
             let _ = TranslateMessage(&msg);
@@ -539,7 +546,7 @@ fn main() -> Result<()> {
     let mut last_tick = Instant::now();
 
     loop {
-        pump_os_messages();
+        pump_win32_messages();
 
         if let Some(action) = tray.poll_action() {
             match action {
@@ -600,7 +607,7 @@ fn main() -> Result<()> {
             state.last_tray_paused = state.paused;
         }
 
-        std::thread::sleep(Duration::from_millis(if animating { 8 } else { 32 }));
+        std::thread::sleep(Duration::from_millis(if animating { 16 } else { 32 }));
     }
     Ok(())
 }

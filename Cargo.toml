@@ -3,7 +3,6 @@ resolver = "2"
 members = [
     "crates/openribbon-core",
     "crates/openribbon-win32",
-    "crates/openribbon-macos",
     "crates/openribbon-cli",
     "crates/openribbon-app",
 ]
