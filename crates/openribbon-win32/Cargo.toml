@@ -6,7 +6,6 @@ license.workspace = true
 
 [dependencies]
 openribbon-core = { path = "../openribbon-core" }
-windows.workspace = true
+windows = { workspace = true, features = ["Win32_UI_Shell"] }
 serde_json.workspace = true
-anyhow.workspace = true
 tracing.workspace = true

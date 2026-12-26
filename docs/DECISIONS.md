@@ -35,6 +35,10 @@ Requires careful uncloaking on shutdown/crash (must uncloak all managed windows 
 Revisit:
 If any target apps misbehave when cloaked (e.g., pausing rendering), consider off-screen virtual-bounds clamping as a fallback per-rule.
 
+**2026-12-26 amendment** — When a Chain window rejects cloaking, park it past the virtual desktop's right edge. Save an on-screen position for pause, float and quit. A forced process exit can bypass that restoration. Use the width actually accepted after a resize as a lower bound until the window leaves the strip so scrolling and visibility checks use the same geometry.
+
+**2026-12-26 grid amendment** — Minimize windows without a grid slot to the taskbar. Track which windows OpenRibbon minimized so their minimize events preserve strip order and pause or exit restores only those windows. Chain still uses cloaking and parking.
+
 ## ADR-004: Default Global Hotkeys (`Ctrl+Alt` Strip, `Win+Alt` Grids) & `Alt + Scroll` Panning
 Status: Accepted
 Decision:
@@ -56,3 +60,7 @@ Tradeoff:
 Some non-standard borderless/custom-chrome apps may need an explicit `[[rules]]` entry.
 Revisit:
 Add a Tray "Inspect Active Window" helper if users struggle to find `app_exe`/`class_name` for custom rules.
+
+**Task Manager (2026-12-26)** — Skip elevated Task Manager when OpenRibbon lacks elevation. Treat unreadable Task Manager tokens conservatively. The user can restart through the tray with Windows UAC approval. The new process rescans windows and starts in Chain.
+
+**2026-12-26 amendment** — Startup checks minimized windows against their saved dimensions. Only columns entering the viewport restore their windows. A later explicit minimize removes the window until restore. Known system frames can omit standard chrome, while owner, child, tool, cloak and user rule checks still apply. Elevated windows may require a matching administrator launch.

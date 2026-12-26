@@ -47,6 +47,6 @@ openribbon/
 - **CLI**: `cargo run -p openribbon-cli -- <command>`
 
 ## Key Flows & Integrations
-1. **Window Lifecycle**: `SetWinEventHook` detects window show/destroy/focus -> `openribbon-core` inserts beside focus or removes -> `SpringAxis` animates strip offset -> `DeferWindowPos` + `DWMWA_CLOAK` applies rects.
+1. **Window Lifecycle**: Startup enumerates existing windows, including minimized windows by saved bounds. The foreground window stays in view. `SetWinEventHook` tracks show, destroy, hide, focus, minimize, restore and uncloak events. The strip computes placements and Win32 restores minimized windows as they enter view.
 2. **Input**: `WH_KEYBOARD_LL` / `WH_MOUSE_LL` captures `Ctrl+Alt` chords, `Win+Alt` grid layouts, and `Alt + Scroll` pan deltas -> dispatches to `Engine` -> updates `SpringAxis` target.
 3. **IPC**: `openribbon-cli` sends JSON commands over `\\.\pipe\openribbon-ipc` to `openribbon-app`.

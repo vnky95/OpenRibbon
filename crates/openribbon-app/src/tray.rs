@@ -8,6 +8,7 @@ pub enum TrayAction {
     TogglePause,
     ReloadConfig,
     OpenSettings,
+    RestartElevated,
     Exit,
 }
 
@@ -17,6 +18,7 @@ pub struct TrayController {
     pause_item: CheckMenuItem,
     reload_id: tray_icon::menu::MenuId,
     settings_id: tray_icon::menu::MenuId,
+    restart_id: tray_icon::menu::MenuId,
     exit_id: tray_icon::menu::MenuId,
 }
 
@@ -35,6 +37,16 @@ impl TrayController {
         let pause_item = CheckMenuItem::new("Pause (Ctrl+Alt+P)", true, false, None);
         let reload_item = MenuItem::new("Reload config.toml", true, None);
         let settings_item = MenuItem::new("Settings...", true, None);
+        let elevated = openribbon_win32::window::running_elevated();
+        let restart = MenuItem::new(
+            if elevated {
+                "Running as administrator"
+            } else {
+                "Restart as administrator (Task Manager)..."
+            },
+            !elevated,
+            None,
+        );
         let exit_item = MenuItem::new("Exit OpenRibbon", true, None);
 
         let reload_id = reload_item.id().clone();
@@ -44,6 +56,7 @@ impl TrayController {
         menu.append(&pause_item)?;
         menu.append(&reload_item)?;
         menu.append(&settings_item)?;
+        menu.append(&restart)?;
         menu.append(&PredefinedMenuItem::separator())?;
         menu.append(&exit_item)?;
 
@@ -60,6 +73,7 @@ impl TrayController {
             pause_item,
             reload_id,
             settings_id,
+            restart_id: restart.id().clone(),
             exit_id,
         })
     }
@@ -84,6 +98,9 @@ impl TrayController {
             }
             if ev.id == self.settings_id {
                 return Some(TrayAction::OpenSettings);
+            }
+            if ev.id == self.restart_id {
+                return Some(TrayAction::RestartElevated);
             }
             if ev.id == self.exit_id {
                 return Some(TrayAction::Exit);

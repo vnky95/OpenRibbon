@@ -7,10 +7,10 @@ mod tray;
 use anyhow::Result;
 use openribbon_core::{Command, Config, LayoutMode, MonitorStrip, Rect, WindowId};
 use openribbon_win32::{
-    apply_placements, classify_window, enable_dpi_awareness, enumerate_manageable_windows,
-    enumerate_monitors, focus_window, foreground_window, monitor_for_window, set_focused_border,
-    set_overlay_window_pos, spawn_hook_thread, spawn_ipc_server, uncloak_all, update_hook_config,
-    window_rect, FilterVerdict, MonitorInfo, PlatformEvent,
+    classify_window, enable_dpi_awareness, enumerate_manageable_windows, enumerate_monitors,
+    focus_window, foreground_window, monitor_for_window, set_focused_border,
+    set_overlay_window_pos, spawn_hook_thread, spawn_ipc_server, update_hook_config, window_rect,
+    FilterVerdict, MonitorInfo, PlatformEvent, WindowPositions,
 };
 use snap_overlay::{monitor_overlay_bounds, spawn_snap_overlay, OverlayState, OVERLAY_TITLE};
 use std::collections::HashMap;
@@ -47,6 +47,7 @@ fn load_or_create_config(path: &PathBuf) -> Config {
 }
 
 struct DaemonState {
+    positions: WindowPositions,
     cfg: Config,
     cfg_path: PathBuf,
     monitors: Vec<MonitorInfo>,
@@ -58,6 +59,7 @@ struct DaemonState {
     overlay_shown: bool,
     mouse_down_win: Option<(WindowId, Rect)>,
     highlighted_win: Option<WindowId>,
+    pending_focus: Option<(WindowId, Instant)>,
     last_pan_at: Option<Instant>,
     last_tray_layout: Option<LayoutMode>,
     last_tray_paused: bool,
@@ -75,6 +77,7 @@ impl DaemonState {
         }
         let active_monitor = monitors.first().map(|m| m.id).unwrap_or(0);
         let mut state = Self {
+            positions: WindowPositions::default(),
             cfg,
             cfg_path,
             monitors,
@@ -86,11 +89,12 @@ impl DaemonState {
             overlay_shown: false,
             mouse_down_win: None,
             highlighted_win: None,
+            pending_focus: None,
             last_pan_at: None,
             last_tray_layout: None,
             last_tray_paused: false,
         };
-        state.scan_existing_windows();
+        state.scan_existing_windows(true);
         tracing::info!(
             "Initialized {} monitor(s), {} managed window(s)",
             state.monitors.len(),
@@ -107,27 +111,64 @@ impl DaemonState {
             .unwrap_or_else(|| Rect::new(0, 0, 1920, 1080))
     }
 
-    fn scan_existing_windows(&mut self) {
-        let existing = enumerate_manageable_windows(&self.cfg.rules);
-        for (win, verdict) in existing {
-            let mon = monitor_for_window(win);
-            let wa = self.work_area(mon);
-            let strip = self.strips.entry(mon).or_insert_with(|| {
-                MonitorStrip::new(
-                    self.cfg.gap_px,
-                    self.cfg.margin_px,
-                    self.cfg.default_width_ratio,
-                )
-            });
-            match verdict {
-                FilterVerdict::Manage => strip.insert_beside_focus(win, wa),
-                FilterVerdict::Float => {
-                    if !strip.floating.contains(&win) {
-                        strip.floating.push(win);
-                    }
-                }
-                FilterVerdict::Ignore => {}
+    fn scan_existing_windows(&mut self, startup: bool) {
+        let foreground = foreground_window();
+        for (win, verdict) in enumerate_manageable_windows(&self.cfg.rules, startup) {
+            if !self.tracks(win) {
+                self.adopt(win, verdict);
             }
+        }
+        // EnumWindows lists the frontmost windows first. Insertion focuses the
+        // last column, which would otherwise scroll past the active app at launch.
+        for monitor in &self.monitors {
+            let Some(strip) = self.strips.get_mut(&monitor.id) else {
+                continue;
+            };
+            if startup {
+                strip.focus_first(monitor.work_area);
+            }
+            if foreground.is_some_and(|win| strip.focus_window(win, monitor.work_area)) {
+                self.active_monitor = monitor.id;
+            }
+            if startup {
+                strip.scroll_x.snap_to(strip.scroll_x.target);
+            }
+        }
+    }
+
+    fn tracks(&self, win: WindowId) -> bool {
+        self.strips.values().any(|strip| strip.contains_window(win))
+    }
+
+    fn adopt(&mut self, win: WindowId, verdict: FilterVerdict) {
+        if verdict == FilterVerdict::Ignore {
+            return;
+        }
+        let mon = monitor_for_window(win);
+        let wa = self.work_area(mon);
+        let strip = self.strips.entry(mon).or_insert_with(|| {
+            MonitorStrip::new(
+                self.cfg.gap_px,
+                self.cfg.margin_px,
+                self.cfg.default_width_ratio,
+            )
+        });
+        if verdict == FilterVerdict::Float {
+            strip.floating.push(win);
+        } else {
+            strip.insert_beside_focus(win, wa);
+        }
+    }
+
+    fn discover(&mut self, win: WindowId) {
+        if self.paused || self.tracks(win) {
+            return;
+        }
+        let verdict = classify_window(win, &self.cfg.rules);
+        self.adopt(win, verdict);
+        if verdict == FilterVerdict::Manage {
+            self.active_monitor = monitor_for_window(win);
+            self.dirty = true;
         }
     }
 
@@ -140,31 +181,10 @@ impl DaemonState {
 
     fn handle_event(&mut self, ev: PlatformEvent, tx: &Sender<PlatformEvent>) {
         match ev {
-            PlatformEvent::WindowShow(win) => {
-                if self.paused || self.strips.values().any(|s| s.contains_window(win)) {
-                    return;
-                }
-                let verdict = classify_window(win, &self.cfg.rules);
-                if verdict == FilterVerdict::Ignore {
-                    return;
-                }
-                let mon = monitor_for_window(win);
-                let wa = self.work_area(mon);
-                let strip = self.strips.entry(mon).or_insert_with(|| {
-                    MonitorStrip::new(
-                        self.cfg.gap_px,
-                        self.cfg.margin_px,
-                        self.cfg.default_width_ratio,
-                    )
-                });
-                if verdict == FilterVerdict::Float {
-                    strip.floating.push(win);
-                } else {
-                    strip.insert_beside_focus(win, wa);
-                    self.active_monitor = mon;
-                }
-            }
-            PlatformEvent::WindowDestroy(win) => {
+            PlatformEvent::WindowShow(win) => self.discover(win),
+            // Layout-driven minimization keeps the window's place for a larger grid.
+            PlatformEvent::WindowMinimize(win) if !self.positions.should_remove_on_minimize(win) => {}
+            PlatformEvent::WindowMinimize(win) | PlatformEvent::WindowDestroy(win) => {
                 for (&mon, strip) in self.strips.iter_mut() {
                     let wa = self
                         .monitors
@@ -173,6 +193,7 @@ impl DaemonState {
                         .map(|m| m.work_area)
                         .unwrap_or_else(|| Rect::new(0, 0, 1920, 1080));
                     if strip.remove_window(win, wa) {
+                        self.positions.release(win);
                         break;
                     }
                 }
@@ -200,23 +221,13 @@ impl DaemonState {
                         break;
                     }
                 }
-                // Auto-adopt newly focused windows (e.g. UWP Settings after splash cloak clears, Control Panel, etc.)
-                if !found
-                    && !self.paused
-                    && !self.strips.values().any(|s| s.contains_window(win))
-                    && classify_window(win, &self.cfg.rules) == FilterVerdict::Manage
-                {
-                    let mon = monitor_for_window(win);
-                    let wa = self.work_area(mon);
-                    let strip = self.strips.entry(mon).or_insert_with(|| {
-                        MonitorStrip::new(
-                            self.cfg.gap_px,
-                            self.cfg.margin_px,
-                            self.cfg.default_width_ratio,
-                        )
-                    });
-                    strip.insert_beside_focus(win, wa);
-                    self.active_monitor = mon;
+                if !found && !self.paused {
+                    self.discover(win);
+                    // A hosted app may still be sizing its frame when focus arrives.
+                    if !self.tracks(win) {
+                        self.pending_focus =
+                            Some((win, Instant::now() + Duration::from_millis(350)));
+                    }
                 }
             }
             PlatformEvent::MouseLeftDown => {
@@ -346,9 +357,9 @@ impl DaemonState {
         if let Command::TogglePause = cmd {
             self.paused = !self.paused;
             if self.paused {
-                uncloak_all(&self.all_managed_windows());
+                self.positions.release_all(&self.all_managed_windows());
             } else {
-                self.scan_existing_windows();
+                self.scan_existing_windows(false);
                 self.dirty = true;
             }
             return;
@@ -430,7 +441,9 @@ impl DaemonState {
                     }
                     Command::ToggleFloat => {
                         if let Some(w) = foreground_window().or_else(|| strip.focused_window()) {
-                            strip.toggle_floating(w, wa);
+                            if strip.toggle_floating(w, wa) {
+                                self.positions.release(w);
+                            }
                         }
                     }
                     Command::SetLayout { mode } => {
@@ -440,6 +453,11 @@ impl DaemonState {
                         }
                     }
                     Command::SnapToZone { win, mode, slot } => {
+                        if !strip.contains_window(win)
+                            && classify_window(win, &self.cfg.rules) == FilterVerdict::Ignore
+                        {
+                            return;
+                        }
                         strip.place_window_at_slot(win, mode, slot, wa);
                         focus_window(win);
                     }
@@ -472,6 +490,14 @@ impl DaemonState {
     }
 
     fn step_and_apply(&mut self, dt: f64) -> bool {
+        if let Some((win, deadline)) = self.pending_focus {
+            if Instant::now() >= deadline {
+                self.pending_focus = None;
+                if foreground_window() == Some(win) {
+                    self.discover(win);
+                }
+            }
+        }
         if let Some(t) = self.last_pan_at {
             if t.elapsed() >= Duration::from_millis(140) {
                 self.last_pan_at = None;
@@ -505,8 +531,26 @@ impl DaemonState {
                 }
                 if self.dirty || was_unsettled {
                     let still_moving = !strip.scroll_x.is_settled();
-                    let placements = strip.compute_placements(m.work_area);
-                    let _ = apply_placements(&placements, still_moving, windows_moving_right);
+                    let chain_area =
+                        (strip.layout_mode == LayoutMode::Chain).then_some(m.work_area);
+                    let clamped = self.positions.apply_placements(
+                        &strip.compute_placements(m.work_area),
+                        chain_area,
+                        still_moving,
+                        windows_moving_right,
+                    );
+                    if !clamped.is_empty() {
+                        for (win, width) in clamped {
+                            strip.record_minimum_width(win, width);
+                        }
+                        strip.ensure_focused_visible(m.work_area);
+                        self.positions.apply_placements(
+                            &strip.compute_placements(m.work_area),
+                            chain_area,
+                            still_moving,
+                            windows_moving_right,
+                        );
+                    }
                 }
             }
         }
@@ -572,11 +616,18 @@ fn main() -> Result<()> {
                         }),
                     );
                 }
-                TrayAction::Exit => {
+                TrayAction::RestartElevated | TrayAction::Exit => {
                     if let Some(prev) = state.highlighted_win.take() {
                         set_focused_border(prev, false);
                     }
-                    uncloak_all(&state.all_managed_windows());
+                    state.positions.release_all(&state.all_managed_windows());
+                    if matches!(action, TrayAction::RestartElevated) {
+                        if let Err(err) = openribbon_win32::window::restart_elevated() {
+                            tracing::warn!("Administrator restart cancelled or failed: {err}");
+                            state.dirty = true;
+                            continue;
+                        }
+                    }
                     break;
                 }
             }

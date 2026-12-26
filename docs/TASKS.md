@@ -1,12 +1,19 @@
 # Tasks
 
 ## In Progress
+- [ ] Publish v0.1.6 release assets on GitHub
+- [ ] Verify administrator restart and live Task Manager placement before and after launch
 - [ ] Manual verification on Windows 10/11 desktop (single & multi-monitor)
 
 ## Pending
 - [ ] GitHub Actions CI workflow for automated tests and Windows release builds
 
 ## Completed
+- [x] User verified Settings, Control Panel and grid overflow. Added Task Manager elevation handling and closed the gap after removing the last column.
+- [x] Minimize grid overflow and restore it when slots become available. Verified with six disposable Win32 windows.
+- [x] User verified Chain overlap fix
+- [x] Include minimized windows at startup and handle system app frames, restore and uncloak events
+- [x] Account for minimum window widths during Chain scrolling and handle rejected DWM cloak requests
 - [x] Reverse-engineered `meetribbon.app` feature set and `ribbon-launch.mp4`
 - [x] Completed design-tree interview (`/grill-me`) for Windows architecture
 - [x] Initialized project memory (`AGENTS.md` and `docs/`)

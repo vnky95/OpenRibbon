@@ -32,7 +32,7 @@ Instead of cramping windows into tiny tiles as you open more apps, **Chain (Scro
 ### Option 2: Portable ZIP
 Download **`OpenRibbon-windows-x64.zip`** from [Releases](https://github.com/vnky95/OpenRibbon/releases), extract, and run `openribbon-app.exe`.
 
-*(Note: To manage elevated/Administrator apps like Task Manager or Admin PowerShell, run `openribbon-app.exe` as Administrator.)*
+To tile an elevated Task Manager, right-click the OpenRibbon tray icon, select **Restart as administrator (Task Manager)...** and approve the Windows prompt. The new instance rescans open windows and starts in Chain. Without elevation, Task Manager stays independent when Windows restricts access.
 
 ---
 

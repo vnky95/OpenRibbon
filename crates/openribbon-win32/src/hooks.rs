@@ -12,7 +12,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage,
     UnhookWindowsHookEx, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_SHOW,
-    EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, HHOOK,
+    EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND,
+    EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, HHOOK,
     KBDLLHOOKSTRUCT, MSG, MSLLHOOKSTRUCT, WH_KEYBOARD_LL, WH_MOUSE_LL, WINEVENT_OUTOFCONTEXT,
     WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL,
     WM_SYSKEYDOWN,
@@ -23,6 +24,7 @@ pub enum PlatformEvent {
     Command(Command),
     PanDelta(f64),
     WindowShow(WindowId),
+    WindowMinimize(WindowId),
     WindowDestroy(WindowId),
     WindowFocus(WindowId),
     WindowMoveSizeStart(WindowId),
@@ -223,7 +225,10 @@ unsafe extern "system" fn win_event_proc(
     }
     let id = hwnd.0 as WindowId;
     let ev = match event {
-        EVENT_OBJECT_SHOW => PlatformEvent::WindowShow(id),
+        EVENT_OBJECT_SHOW | EVENT_OBJECT_UNCLOAKED | EVENT_SYSTEM_MINIMIZEEND => {
+            PlatformEvent::WindowShow(id)
+        }
+        EVENT_SYSTEM_MINIMIZESTART => PlatformEvent::WindowMinimize(id),
         EVENT_OBJECT_DESTROY | EVENT_OBJECT_HIDE => PlatformEvent::WindowDestroy(id),
         EVENT_SYSTEM_FOREGROUND => PlatformEvent::WindowFocus(id),
         EVENT_SYSTEM_MOVESIZESTART => {
@@ -279,8 +284,17 @@ pub fn spawn_hook_thread(
             }
         };
         let ev_show = SetWinEventHook(
-            EVENT_OBJECT_SHOW,
+            EVENT_OBJECT_DESTROY,
             EVENT_OBJECT_HIDE,
+            None,
+            Some(win_event_proc),
+            0,
+            0,
+            WINEVENT_OUTOFCONTEXT,
+        );
+        let ev_uncloak = SetWinEventHook(
+            EVENT_OBJECT_UNCLOAKED,
+            EVENT_OBJECT_UNCLOAKED,
             None,
             Some(win_event_proc),
             0,
@@ -289,7 +303,7 @@ pub fn spawn_hook_thread(
         );
         let ev_fg = SetWinEventHook(
             EVENT_SYSTEM_FOREGROUND,
-            EVENT_SYSTEM_MOVESIZEEND,
+            EVENT_SYSTEM_MINIMIZEEND,
             None,
             Some(win_event_proc),
             0,
@@ -310,6 +324,7 @@ pub fn spawn_hook_thread(
             let _ = UnhookWindowsHookEx(h);
         }
         let _ = UnhookWinEvent(ev_show);
+        let _ = UnhookWinEvent(ev_uncloak);
         let _ = UnhookWinEvent(ev_fg);
     });
 }

@@ -56,6 +56,7 @@ pub struct MonitorStrip {
     pub gap_px: i32,
     pub margin_px: i32,
     pub default_width_ratio: f64,
+    minimum_widths: std::collections::HashMap<WindowId, i32>,
 }
 
 impl MonitorStrip {
@@ -69,6 +70,7 @@ impl MonitorStrip {
             gap_px,
             margin_px,
             default_width_ratio: default_width_ratio.clamp(0.15, 1.0),
+            minimum_widths: Default::default(),
         }
     }
 
@@ -99,6 +101,7 @@ impl MonitorStrip {
     }
 
     pub fn remove_window(&mut self, win: WindowId, work_area: Rect) -> bool {
+        self.minimum_widths.remove(&win);
         if let Some(pos) = self.floating.iter().position(|&w| w == win) {
             self.floating.remove(pos);
             return true;
@@ -115,6 +118,10 @@ impl MonitorStrip {
                     self.columns[idx].active_tab = self.columns[idx].windows.len() - 1;
                 }
                 self.ensure_focused_visible(work_area);
+                if self.layout_mode == LayoutMode::Chain {
+                    let end = (self.total_strip_width(work_area) - work_area.width).max(0);
+                    self.scroll_x.target = self.scroll_x.target.min(end as f64);
+                }
                 return true;
             }
         }
@@ -288,7 +295,7 @@ impl MonitorStrip {
         let center_x = self.scroll_x.target + work_area.width as f64 / 2.0;
         let mut cursor = self.margin_px as f64;
         for (idx, col) in self.columns.iter().enumerate() {
-            let w = self.column_pixel_width(col.width_ratio, work_area) as f64;
+            let w = self.column_pixel_width(col, work_area) as f64;
             if center_x <= cursor + w + self.gap_px as f64 / 2.0 {
                 self.focused_col = idx;
                 break;
@@ -298,9 +305,18 @@ impl MonitorStrip {
         self.focused_window()
     }
 
-    fn column_pixel_width(&self, ratio: f64, work_area: Rect) -> i32 {
+    /// Remember only widths that the OS actually clamped after a resize.
+    pub fn record_minimum_width(&mut self, win: WindowId, width: i32) {
+        self.minimum_widths.insert(win, width);
+    }
+
+    fn column_pixel_width(&self, col: &Column, work_area: Rect) -> i32 {
         let usable = (work_area.width - 2 * self.margin_px).max(1);
-        ((usable as f64) * ratio).round() as i32
+        let requested = (usable as f64 * col.width_ratio).round() as i32;
+        col.windows
+            .iter()
+            .filter_map(|win| self.minimum_widths.get(win).copied())
+            .fold(requested, i32::max)
     }
 
     fn total_strip_width(&self, work_area: Rect) -> i32 {
@@ -310,7 +326,7 @@ impl MonitorStrip {
         let cols_w: i32 = self
             .columns
             .iter()
-            .map(|c| self.column_pixel_width(c.width_ratio, work_area))
+            .map(|c| self.column_pixel_width(c, work_area))
             .sum();
         let gaps = (self.columns.len().saturating_sub(1) as i32) * self.gap_px;
         cols_w + gaps + 2 * self.margin_px
@@ -323,9 +339,9 @@ impl MonitorStrip {
         }
         let mut col_left = self.margin_px;
         for i in 0..self.focused_col {
-            col_left += self.column_pixel_width(self.columns[i].width_ratio, work_area) + self.gap_px;
+            col_left += self.column_pixel_width(&self.columns[i], work_area) + self.gap_px;
         }
-        let col_w = self.column_pixel_width(self.columns[self.focused_col].width_ratio, work_area);
+        let col_w = self.column_pixel_width(&self.columns[self.focused_col], work_area);
         let col_right = col_left + col_w;
 
         let view_left = self.scroll_x.target.round() as i32;
@@ -370,7 +386,7 @@ impl MonitorStrip {
         let mut out = Vec::new();
 
         for col in &self.columns {
-            let col_w = self.column_pixel_width(col.width_ratio, work_area);
+            let col_w = self.column_pixel_width(col, work_area);
             let col_rect = Rect::new(cursor_x, top_y, col_w, col_h);
             let off_screen = col_rect.is_horizontally_outside(work_area);
 
@@ -412,6 +428,38 @@ impl MonitorStrip {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn closing_rightmost_window_fills_the_vacated_space() {
+        let work = Rect::new(0, 0, 1920, 1080);
+        let mut strip = MonitorStrip::new(0, 0, 0.5);
+        for window in 1..=3 {
+            strip.insert_beside_focus(window, work);
+        }
+        assert_eq!(strip.scroll_x.target, 960.0);
+        strip.remove_window(3, work);
+        assert_eq!(strip.scroll_x.target, 0.0);
+    }
+
+    #[test]
+    fn chain_reserves_clamped_width_through_scroll_and_return() {
+        let work = Rect::new(0, 0, 1920, 1080);
+        let mut strip = MonitorStrip::new(0, 0, 0.5);
+        for win in 1..=4 {
+            strip.insert_beside_focus(win, work);
+        }
+        // OBS accepts 1040 pixels when asked for 960.
+        let obs_width = 1040;
+        strip.record_minimum_width(1, obs_width);
+        for offset in [0, 500, 960, 1040, 1500, 960, 0] {
+            strip.scroll_x.value = offset as f64;
+            let p = strip.compute_placements(work);
+            assert_eq!(p[1].rect.x, p[0].rect.x + obs_width);
+            assert_eq!(p[0].cloak, offset >= obs_width);
+        }
+        strip.pan_by(10000.0, work);
+        assert_eq!(strip.scroll_x.target, 2000.0);
+    }
 
     #[test]
     fn insert_beside_focus_tiles_into_grid() {
