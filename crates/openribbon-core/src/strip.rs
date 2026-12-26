@@ -192,6 +192,34 @@ impl MonitorStrip {
         true
     }
 
+    /// Swap individual visible windows in reading order, even across row boundaries.
+    pub fn swap_grid_window(&mut self, win: WindowId, dir: Direction, work_area: Rect) -> bool {
+        if self.layout_mode == LayoutMode::Chain {
+            return false;
+        }
+        let mut slots = self.compute_placements(work_area);
+        slots.retain(|p| !p.cloak);
+        // The 2+1 preset stores both left cells before the tall right cell.
+        slots.sort_by_key(|p| (p.rect.y, p.rect.x));
+        let Some(index) = slots.iter().position(|p| p.window == win) else {
+            return false;
+        };
+        let neighbour = match dir {
+            Direction::West if index > 0 => slots[index - 1].window,
+            Direction::East if index + 1 < slots.len() => slots[index + 1].window,
+            _ => return false,
+        };
+        // Grid flattens Chain stacks. Keep column sizes and stack boundaries intact.
+        for id in self.columns.iter_mut().flat_map(|col| &mut col.windows) {
+            if *id == win {
+                *id = neighbour;
+            } else if *id == neighbour {
+                *id = win;
+            }
+        }
+        self.focus_window(win, work_area)
+    }
+
     pub fn set_width(&mut self, ratio: f64, work_area: Rect) {
         if let Some(col) = self.columns.get_mut(self.focused_col) {
             col.width_ratio = ratio.clamp(0.15, 1.0);
@@ -428,6 +456,49 @@ impl MonitorStrip {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn grid_swap_crosses_rows_and_leaves_overflow_minimized() {
+        let work = Rect::new(0, 0, 1920, 1080);
+        let mut strip = MonitorStrip::new(0, 0, 0.5);
+        for win in 1..=7 {
+            strip.insert_beside_focus(win, work);
+        }
+        assert!(!strip.swap_grid_window(4, Direction::West, work));
+        strip.layout_mode = LayoutMode::Grid6;
+        let before = strip.compute_placements(work);
+        assert!(strip.swap_grid_window(4, Direction::West, work));
+        let after = strip.compute_placements(work);
+        assert_eq!(after[2].window, 4);
+        assert_eq!(after[3].window, 3);
+        assert_eq!(strip.focused_window(), Some(4));
+        assert!(strip.swap_grid_window(4, Direction::East, work));
+        assert!(!strip.swap_grid_window(1, Direction::West, work));
+        assert!(!strip.swap_grid_window(6, Direction::East, work));
+        assert!(!strip.swap_grid_window(7, Direction::West, work));
+        assert!(!strip.swap_grid_window(99, Direction::West, work));
+        assert_eq!(strip.compute_placements(work), before);
+        assert!(before[6].cloak);
+    }
+
+    #[test]
+    fn grid_swap_uses_visual_order_and_moves_only_one_stack_member() {
+        let work = Rect::new(0, 0, 1920, 1080);
+        let mut strip = MonitorStrip::new(0, 0, 0.5);
+        strip.insert_beside_focus(1, work);
+        strip.insert_beside_focus(2, work);
+        strip.focus_first(work);
+        strip.stack_with_next(work);
+        strip.insert_beside_focus(3, work);
+        strip.layout_mode = LayoutMode::Grid2Plus1;
+        assert!(strip.swap_grid_window(1, Direction::East, work));
+        assert_eq!(strip.columns[0].windows, [3, 2]);
+        assert_eq!(strip.columns[1].windows, [1]);
+        assert_eq!(strip.focused_window(), Some(1));
+        assert!(strip.swap_grid_window(1, Direction::East, work));
+        assert_eq!(strip.columns[0].windows, [3, 1]);
+        assert_eq!(strip.focused_window(), Some(1));
+    }
 
     #[test]
     fn closing_rightmost_window_fills_the_vacated_space() {

@@ -376,7 +376,8 @@ impl DaemonState {
         if self.paused {
             return;
         }
-        let mon = foreground_window()
+        let foreground = foreground_window();
+        let mon = foreground
             .map(monitor_for_window)
             .unwrap_or(self.active_monitor);
         self.active_monitor = mon;
@@ -429,6 +430,13 @@ impl DaemonState {
                     }
                     Command::Swap { dir } => {
                         strip.swap_with_neighbour(dir, wa);
+                    }
+                    Command::GridSwap { dir } => {
+                        if let Some(win) = foreground {
+                            if strip.swap_grid_window(win, dir, wa) {
+                                self.last_pan_at = None;
+                            }
+                        }
                     }
                     Command::SetWidth { ratio } => strip.set_width(ratio, wa),
                     Command::CycleWidth => strip.cycle_width(wa),

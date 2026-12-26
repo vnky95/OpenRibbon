@@ -2695,7 +2695,7 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "openribbon-app"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "anyhow",
  "eframe",
@@ -2711,7 +2711,7 @@ dependencies = [
 
 [[package]]
 name = "openribbon-cli"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "anyhow",
  "clap",
@@ -2721,7 +2721,7 @@ dependencies = [
 
 [[package]]
 name = "openribbon-core"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "serde",
  "toml",
@@ -2729,7 +2729,7 @@ dependencies = [
 
 [[package]]
 name = "openribbon-win32"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "openribbon-core",
  "serde_json",

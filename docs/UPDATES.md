@@ -5,6 +5,18 @@ Add new entries at the **top** below this line.
 
 ---
 
+## 2026-12-26 — Prepare OpenRibbon v0.1.7
+- Bumped Cargo and installer versions and updated the release workflow default tag for the Grid swap feature.
+- Release publication is pending commit, push and GitHub Actions.
+
+---
+
+## 2026-12-26 — Grid window swaps
+- Updated `crates/openribbon-core/src/{config,strip}.rs`, `crates/openribbon-win32/src/hooks.rs`, `crates/openribbon-app/src/main.rs` and `README.md` for focused swaps across visible grid rows and existing shortcut lists.
+- Updated `docs/{HANDOFF,TASKS,DECISIONS,UPDATES}.md`. All 18 tests passed and the release build succeeded. Local changes await desktop testing.
+
+---
+
 ## 2026-12-26 — OpenRibbon v0.1.6 released
 - Committed and pushed as `a75e551`, tagged `v0.1.6`.
 - GitHub CI and Release workflows succeeded. The Windows installer and ZIP were attached to the GitHub release.

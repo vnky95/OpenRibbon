@@ -59,6 +59,7 @@ To tile an elevated Task Manager, right-click the OpenRibbon tray icon, select *
 | `Win+Alt+2` | `2` — Side by Side |
 | `Win+Alt+3` | `3` — Three in a Row |
 | `Win+Alt+Left` / `Right` | `2+1` / `1+2` |
+| `Win+Alt+Shift+Left` / `Right` | Swap the focused window with the previous or next visible grid window, reading left to right across rows. Focus follows the moved window. |
 | `Win+Alt+4` | `4` — 2×2 Grid |
 | `Win+Alt+5` | `5` — Top 3 + Bottom 2 |
 | `Win+Alt+6` | `6` — 2×3 Grid |

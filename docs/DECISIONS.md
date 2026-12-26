@@ -50,6 +50,8 @@ Low-level hooks (`WH_KEYBOARD_LL` / `WH_MOUSE_LL`) require a dedicated message-p
 Revisit:
 If users request native 3-finger Precision Touchpad gesture interception in v2.
 
+**Grid swaps** — Use Win+Alt+Shift+Left/Right to exchange the focused window with the previous or next visible slot in reading order. Cross row boundaries and stop at the ends of the grid. Preserve Chain stack sizes and skip minimized overflow. Older configs with layout commands inherit these shortcuts in memory unless already assigned or remapped.
+
 ## ADR-005: Smart Auto-Filter + TOML `[[rules]]`
 Status: Accepted
 Decision:

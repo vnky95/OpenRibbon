@@ -1,6 +1,8 @@
 # Tasks
 
 ## In Progress
+- [ ] Publish v0.1.7 Grid swap release
+- [ ] User desktop verification of Grid swaps across row boundaries
 - [ ] Verify administrator restart and live Task Manager placement before and after launch
 - [ ] Manual verification on Windows 10/11 desktop (single & multi-monitor)
 
@@ -8,6 +10,7 @@
 - [ ] GitHub Actions CI workflow for automated tests and Windows release builds
 
 ## Completed
+- [x] Add focused Grid swaps with Win+Alt+Shift+Left/Right and support existing shortcut configs
 - [x] Publish v0.1.6 commit and release assets on GitHub
 - [x] User verified Settings, Control Panel and grid overflow. Added Task Manager elevation handling and closed the gap after removing the last column.
 - [x] Minimize grid overflow and restore it when slots become available. Verified with six disposable Win32 windows.

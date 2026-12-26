@@ -4,10 +4,10 @@
 > Overwrite sections below on each handoff so the next agent can resume immediately.
 
 - **Last Updated**: 2026-12-26
-- **Last Agent / Session**: Codex — OpenRibbon v0.1.6 release
+- **Last Agent / Session**: Codex — Grid swaps release
 
 ## Current Status
-OpenRibbon v0.1.6 is committed, pushed and published on GitHub. Both CI and the release workflow succeeded. Windows installer and ZIP assets were built and attached.
+Grid swaps are being released as v0.1.7. All 18 tests passed and the workspace release build succeeded before version bump.
 
 ## What Was Just Completed
 - Chain uses measured minimum widths. If DWM refuses to cloak a window, move it beyond the virtual desktop and restore it on release.
@@ -19,7 +19,7 @@ OpenRibbon v0.1.6 is committed, pushed and published on GitHub. Both CI and the 
 - **PATH note when building**: System `C:\MinGW\bin` contains a 32-bit `dlltool.exe`; when running `cargo` from a shell, ensure `LLVM-MinGW` bin precedes or replaces `C:\MinGW\bin` in `PATH`.
 
 ## Exact Next Steps
-1. User can install or extract the v0.1.6 assets from GitHub Releases and verify Task Manager through the tray administrator restart.
+1. Verify the v0.1.7 GitHub release assets after the tag workflow completes.
 2. Check pause and quit after scrolling a window fully out of view.
 
 ## Key Files to Read First

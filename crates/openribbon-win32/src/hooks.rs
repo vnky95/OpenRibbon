@@ -108,7 +108,52 @@ fn build_bind_map(entries: &[KeybindEntry]) -> HashMap<Chord, Command> {
             map.insert(c, e.command.clone());
         }
     }
+    // Earlier config files stored the entire shortcut list. Respect existing
+    // chords (including aliases) and explicit remaps of the new commands.
+    if map
+        .values()
+        .any(|cmd| matches!(cmd, Command::SetLayout { .. }))
+        && !map
+            .values()
+            .any(|cmd| matches!(cmd, Command::GridSwap { .. }))
+    {
+        for entry in openribbon_core::config::default_keybinds() {
+            if let Command::GridSwap { .. } = entry.command {
+                if let Some(chord) = parse_chord(&entry.chord) {
+                    map.entry(chord).or_insert(entry.command);
+                }
+            }
+        }
+    }
     map
+}
+
+#[test]
+fn grid_swap_upgrade_respects_custom_chords() {
+    use openribbon_core::{Config, Direction};
+    let mut entries = Config::default().keybinds;
+    let left = parse_chord("Win+Alt+Shift+Left").unwrap();
+    let right = parse_chord("Win+Alt+Shift+Right").unwrap();
+    assert!(matches!(
+        build_bind_map(&entries)[&left],
+        Command::GridSwap {
+            dir: Direction::West
+        }
+    ));
+    entries.retain(|e| !matches!(e.command, Command::GridSwap { .. }));
+    entries.push(KeybindEntry {
+        chord: "Shift+Alt+Win+Left".into(),
+        command: Command::ToggleFloat,
+    });
+    let binds = build_bind_map(&entries);
+    assert!(matches!(binds[&left], Command::ToggleFloat));
+    assert!(matches!(
+        binds[&right],
+        Command::GridSwap {
+            dir: Direction::East
+        }
+    ));
+    assert!(build_bind_map(&[]).is_empty());
 }
 
 pub fn update_hook_config(entries: &[KeybindEntry], scroll_enabled: bool, sensitivity: f64) {
