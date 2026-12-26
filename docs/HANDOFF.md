@@ -4,10 +4,10 @@
 > Overwrite sections below on each handoff so the next agent can resume immediately.
 
 - **Last Updated**: 2026-12-26
-- **Last Agent / Session**: Codex — Grid swaps release
+- **Last Agent / Session**: Codex — Grid swaps v0.1.7 release
 
 ## Current Status
-Grid swaps are being released as v0.1.7. All 18 tests passed and the workspace release build succeeded before version bump.
+OpenRibbon v0.1.7 with Grid swaps is committed, pushed and published. CI and the Release workflow succeeded. Installer and Windows ZIP are attached.
 
 ## What Was Just Completed
 - Chain uses measured minimum widths. If DWM refuses to cloak a window, move it beyond the virtual desktop and restore it on release.
@@ -19,7 +19,7 @@ Grid swaps are being released as v0.1.7. All 18 tests passed and the workspace r
 - **PATH note when building**: System `C:\MinGW\bin` contains a 32-bit `dlltool.exe`; when running `cargo` from a shell, ensure `LLVM-MinGW` bin precedes or replaces `C:\MinGW\bin` in `PATH`.
 
 ## Exact Next Steps
-1. Verify the v0.1.7 GitHub release assets after the tag workflow completes.
+1. User desktop verification of Win+Alt+Shift+Left/Right swaps in grid layouts.
 2. Check pause and quit after scrolling a window fully out of view.
 
 ## Key Files to Read First

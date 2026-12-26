@@ -5,9 +5,9 @@ Add new entries at the **top** below this line.
 
 ---
 
-## 2026-12-26 — Prepare OpenRibbon v0.1.7
-- Bumped Cargo and installer versions and updated the release workflow default tag for the Grid swap feature.
-- Release publication is pending commit, push and GitHub Actions.
+## 2026-12-26 — OpenRibbon v0.1.7 released
+- Committed as `b6e4653`, tagged `v0.1.7` and pushed to GitHub.
+- All 18 tests passed locally. GitHub CI and the Release workflow succeeded, with Windows installer and ZIP assets.
 
 ---
 
