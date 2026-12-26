@@ -5,10 +5,9 @@ Add new entries at the **top** below this line.
 
 ---
 
-## 2026-12-26 — Prepare OpenRibbon v0.1.6
-- Bumped Cargo and installer versions and updated the release workflow default tag.
-- Includes Chain overlap, startup/system window discovery, grid overflow minimization and Task Manager elevation handling.
-- Release publication is pending push and GitHub Actions.
+## 2026-12-26 — OpenRibbon v0.1.6 released
+- Committed and pushed as `a75e551`, tagged `v0.1.6`.
+- GitHub CI and Release workflows succeeded. The Windows installer and ZIP were attached to the GitHub release.
 
 ---
 
